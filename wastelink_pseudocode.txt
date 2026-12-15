@@ -1,0 +1,144 @@
+WASTELINK – COMMUNITY WASTE COLLECTION REPORTING AND MONITORING SYSTEM
+PROG101 – PRINCIPLES OF PROGRAMMING LOGIC AND DESIGN
+
+PSEUDOCODE
+
+CONSTANT STATUS_RECEIVED = "RECEIVED"
+CONSTANT STATUS_ASSIGNED = "ASSIGNED"
+CONSTANT STATUS_RESOLVED = "RESOLVED"
+CONSTANT STATUS_REJECTED = "REJECTED"
+
+
+FUNCTION SubmitReport(reporter, community, landmark, issueType, description)
+
+    IF reporter IS EMPTY OR community IS EMPTY OR landmark IS EMPTY
+       OR issueType IS EMPTY OR description IS EMPTY THEN
+        DISPLAY "Please complete all required fields."
+        RETURN "INVALID_INPUT"
+    ENDIF
+
+    IF issueType NOT IN ["MISSED_COLLECTION", "OVERFLOWING_POINT"] THEN
+        DISPLAY "Select a valid issue type."
+        RETURN "INVALID_ISSUE"
+    ENDIF
+
+    existingReport = FindOpenReport(community, landmark, issueType)
+
+    IF existingReport EXISTS THEN
+        DISPLAY "A similar report is already open."
+        DISPLAY existingReport.referenceNumber
+        RETURN existingReport.referenceNumber
+    ENDIF
+
+    report.referenceNumber = GenerateUniqueReference()
+    report.reporter = reporter
+    report.community = community
+    report.landmark = landmark
+    report.issueType = issueType
+    report.description = description
+    report.status = STATUS_RECEIVED
+    report.submittedAt = CURRENT_DATE_TIME
+
+    SaveReport(report)
+    AddToOfficerQueue(report.referenceNumber)
+
+    DISPLAY "Report received. Your reference is: " + report.referenceNumber
+    RETURN report.referenceNumber
+
+END FUNCTION
+
+
+FUNCTION ReviewReport(referenceNumber, officer)
+
+    IF NOT IsAuthorisedOfficer(officer) THEN
+        DISPLAY "Access denied."
+        RETURN "UNAUTHORISED"
+    ENDIF
+
+    report = GetReport(referenceNumber)
+
+    IF report DOES NOT EXIST THEN
+        DISPLAY "Report not found."
+        RETURN "NOT_FOUND"
+    ENDIF
+
+    priority = DeterminePriority(report.issueType, report.description)
+    team = FindAvailableCollectionTeam(report.community)
+
+    IF team EXISTS THEN
+        AssignTeam(report, team)
+        UpdateStatus(report, STATUS_ASSIGNED, officer)
+    ELSE
+        UpdateStatus(report, "OPEN_NO_TEAM_AVAILABLE", officer)
+        RecordDelayReason(report, "No collection team currently available")
+    ENDIF
+
+    SavePriority(report, priority)
+    RETURN report.status
+
+END FUNCTION
+
+
+FUNCTION CloseReport(referenceNumber, officer, outcome)
+
+    IF NOT IsAuthorisedOfficer(officer) THEN
+        RETURN "UNAUTHORISED"
+    ENDIF
+
+    report = GetReport(referenceNumber)
+
+    IF report DOES NOT EXIST THEN
+        RETURN "NOT_FOUND"
+    ENDIF
+
+    IF outcome IS EMPTY THEN
+        RETURN "OUTCOME_REQUIRED"
+    ENDIF
+
+    SaveOutcome(report, outcome)
+    UpdateStatus(report, STATUS_RESOLVED, officer)
+    NotifyReporter(report.referenceNumber, STATUS_RESOLVED)
+
+    RETURN STATUS_RESOLVED
+
+END FUNCTION
+
+
+FUNCTION CheckReportStatus(referenceNumber)
+
+    report = GetReport(referenceNumber)
+
+    IF report DOES NOT EXIST THEN
+        DISPLAY "No report matches that reference."
+        RETURN "NOT_FOUND"
+    ENDIF
+
+    DISPLAY report.referenceNumber
+    DISPLAY report.status
+    DISPLAY report.lastUpdated
+
+    RETURN report.status
+
+END FUNCTION
+
+
+REPETITION STRUCTURE – OFFICER REVIEW QUEUE
+
+WHILE there are unreviewed reports DO
+    report = GetNextUnreviewedReport()
+    ReviewReport(report.referenceNumber, currentOfficer)
+ENDWHILE
+
+
+REPETITION STRUCTURE – COUNT RESOLVED REPORTS
+
+resolvedCount = 0
+
+FOR each report IN allReports DO
+    IF report.status = STATUS_RESOLVED THEN
+        resolvedCount = resolvedCount + 1
+    ENDIF
+END FOR
+
+
+END OF PSEUDOCODE
